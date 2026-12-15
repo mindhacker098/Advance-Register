@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Advance material register</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--sky:light-dark(#4fb3e8,#1d5a85);--soft:light-dark(#eef7fd,#12243a);--line:light-dark(#d5e6f2,#24405e);--mut:light-dark(#4d6178,#9fb3c8);--acc:#ff7a1a;--good:light-dark(#0f7a4a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 14px;cursor:pointer;font-weight:500}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.acc{background:var(--acc);color:#1a0d00;border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+.pos{color:var(--acc)}.neg{color:var(--good)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--sky);color:light-dark(#0a1a2c,#eaf4fc);padding:18px 16px 16px}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(26px,4vw,40px)}
+.top p{margin:4px 0 0;font-size:15px;opacity:.85}
+#status{font-size:13px;margin-top:8px;opacity:.85}
+.insts{display:flex;gap:8px;overflow-x:auto;margin-top:14px;padding-bottom:4px}
+.insts button{flex:none;display:grid;text-align:start;gap:0;padding:8px 14px;background:light-dark(#ffffffcc,#0b1726cc);border-color:transparent;min-width:130px}
+.insts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.insts b{font:600 18px/1.2 Outfit,sans-serif}
+.insts small{font-size:12px;opacity:.8}
+</style>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Advance material register</h1><p>Material, cash and POs for every institute and scientist</p></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><small id="who" style="opacity:.85"></small><button id="signOut" type="button" hidden>Sign out</button><button id="addInst" type="button">+ Institute</button></div>
+  </div>
+  <div class="insts" id="insts" role="group" aria-label="Institutes"></div>
+  <div id="status">Connecting to shared data…</div>
+ </div>
+</header>
+
+<style>
+.gate{max-width:560px;margin:40px auto;padding:24px 18px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.gate h2{font-size:26px;margin-bottom:8px}
+.gate p{margin:8px 0;color:var(--mut)}
+.gate button{margin-top:10px}
+.gate input[type=file]{margin-top:10px;background:var(--bg)}
+#impLog{font-size:14px;color:var(--mut);margin-top:10px;white-space:pre-wrap}
+</style>
+<section class="gate" id="gate" hidden>
+ <h2>Sign in</h2>
+ <p>Use your Google account. Only email addresses added by the owner can open the register.</p>
+ <button class="acc" id="signIn" type="button">Sign in with Google</button>
+ <p id="gateMsg" role="status"></p>
+</section>
+<section class="gate" id="imp" hidden>
+ <h2>Import your data</h2>
+ <p>The register is empty. Choose the <b>data.json</b> file from your computer to load all institutes, scientists and books. Do this only once.</p>
+ <input type="file" id="impFile" accept=".json,application/json">
+ <button class="acc" id="impBtn" type="button" disabled>Import now</button>
+ <button id="impSkip" type="button">Start empty instead</button>
+ <div id="impLog" role="status"></div>
+</section>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+aside h2{font-size:20px}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#sciSearch{margin-bottom:8px}
+#sciList{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:75vh;overflow:auto}
+@media(max-width:860px){#sciList{max-height:300px}}
+#sciList button{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:start;border:1px solid transparent;background:var(--soft);padding:8px 12px}
+#sciList button[aria-current=true]{border-color:var(--ink);background:var(--bg);box-shadow:inset 4px 0 0 var(--acc)}
+#sciList small{white-space:nowrap}
+.empty{color:var(--mut);padding:12px;background:var(--soft);border-radius:8px}
+</style>
+<main id="app">
+<aside>
+ <div class="sh"><h2>Scientists</h2><button id="addSci" type="button">+ Add</button></div>
+ <input id="sciSearch" type="search" placeholder="Search scientist" aria-label="Search scientist">
+ <ul id="sciList"></ul>
+ <p style="font-size:13px;color:var(--mut)">Balance of active books: <span class="pos">orange</span> = to receive from scientist, <span class="neg">green</span> = advance still with us.</p>
+</aside>
+
+<section id="detail">
+<style>
+.dh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:start;margin-bottom:12px}
+.dh h2{font-size:clamp(24px,3.4vw,34px)}
+.dh .meta{color:var(--mut);font-size:14px;margin-top:4px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.books{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.books button{flex:none;display:grid;text-align:start;padding:8px 12px;max-width:260px;background:var(--soft);border-color:transparent}
+.books button[aria-pressed=true]{background:var(--bg);border-color:var(--ink);box-shadow:inset 0 -4px 0 var(--acc)}
+.books b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.books small{font-size:12px;color:var(--mut)}
+.books .arch{opacity:.7}
+.bk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:14px;color:var(--mut)}
+.bk button{min-height:38px;font-size:14px}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:light-dark(#dff4e8,#123a28);color:var(--good)}
+.badge.a{background:var(--soft);color:var(--mut)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:18px}
+.figs div{background:var(--bg);padding:12px 14px}
+.figs span{display:block;font-size:13px;color:var(--mut)}
+.figs b{font:600 21px/1.2 Outfit,sans-serif}
+.figs .bal{background:var(--ink);color:var(--bg)}
+.figs .bal span{color:inherit;opacity:.75}
+</style>
+ <div class="dh">
+  <div><h2 id="sciName">Choose a scientist</h2><div class="meta" id="sciMeta"></div></div>
+  <div class="acts">
+   <label style="min-width:140px">Financial year<select id="fySel"></select></label>
+   <button id="editSci" type="button">Edit scientist</button>
+  </div>
+ </div>
+ <div class="books" id="books" role="group" aria-label="Books"></div>
+ <div class="bk" id="bkBar"></div>
+ <div class="figs">
+  <div><span>Material supplied</span><b id="fMat">₹0</b></div>
+  <div><span>Cash given</span><b id="fCash">₹0</b></div>
+  <div><span>Returned</span><b id="fRet">₹0</b></div>
+  <div><span>PO received (net)</span><b id="fPo">₹0</b></div>
+  <div class="bal"><span id="fBalL">Balance</span><b id="fBal">₹0</b></div>
+ </div>
+
+<style>
+form.entry{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--soft);margin-bottom:20px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+.tabs button{background:var(--bg)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.grid .w2{grid-column:span 2}
+@media(max-width:420px){.grid .w2{grid-column:auto}}
+.calc{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0;font-size:14px;color:var(--mut)}
+.calc b{color:var(--ink);font-size:16px}
+.fa{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+ <form class="entry" id="form" autocomplete="off">
+  <div class="tabs" role="group" aria-label="Entry type">
+   <button type="button" data-t="material" aria-pressed="true">Material supplied</button>
+   <button type="button" data-t="cash" aria-pressed="false">Cash given</button>
+   <button type="button" data-t="po" aria-pressed="false">PO received</button>
+   <button type="button" data-t="return" aria-pressed="false">Returned</button>
+  </div>
+  <div class="grid">
+   <label id="bookPick" class="w2">Add to book<select id="eBook"></select></label>
+   <label>Date<input id="eDate" type="date"></label>
+   <label data-only="material return">Cat no<input id="eCat"></label>
+   <label data-only="material return">Make<input id="eMake" list="makes"></label>
+   <label class="w2" data-only="material return cash"><span id="descL">Description of item</span><input id="eDesc"></label>
+   <label data-only="material return">Qty<input id="eQty" type="number" step="any" min="0" value="1"></label>
+   <label data-only="material return">Rate ₹<input id="eRate" type="number" step="any" min="0"></label>
+   <label data-only="material return">Disc %<input id="eDisc" type="number" step="any" min="0" value="5"></label>
+   <label data-only="material return">GST %<select id="eGst"><option>18</option><option>12</option><option>5</option><option>0</option></select></label>
+   <label data-only="cash">Amount ₹<input id="eAmt" type="number" step="any" min="0"></label>
+   <label data-only="cash">Paid by / mode<input id="eMode" placeholder="PhonePe, UTR no…"></label>
+   <label class="w2" data-only="po">PO no<input id="ePoNo"></label>
+   <label data-only="po">Company<input id="eComp" list="makes"></label>
+   <label data-only="po">PO amt with GST ₹<input id="ePoAmt" type="number" step="any" min="0"></label>
+   <label data-only="po">TDS + GST deduct %<input id="ePoDed" type="number" step="any" min="0" value="20"></label>
+   <label data-only="po">Indentor<input id="eInd"></label>
+   <label class="w2">Remarks / given to<input id="eRem"></label>
+  </div>
+  <div class="calc" id="calc"></div>
+  <div class="fa">
+   <button class="acc" type="submit" id="saveBtn">Add entry</button>
+   <button type="button" id="cancelEdit" hidden>Cancel edit</button>
+   <span id="formMsg" style="font-size:14px;color:var(--mut)" role="status"></span>
+  </div>
+  <datalist id="makes"></datalist>
+ </form>
+
+<style>
+.lh{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:end;margin-bottom:8px}
+.lh h3{font-size:20px}
+.lh .f{display:flex;gap:8px;flex-wrap:wrap}
+.lh select,.lh input{width:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:start;font-weight:600;color:var(--mut);font-size:13px;border-bottom:2px solid var(--line);padding:8px 6px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:7px 6px;vertical-align:top}
+td small{color:var(--mut)}
+td.n,th.n{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.tag.po{background:light-dark(#dff4e8,#123a28);color:var(--good)}
+.tag.cash{background:light-dark(#fff0e4,#3a2412)}
+.tag.return{background:light-dark(#f0eefc,#241f3d)}
+td .rb{min-height:36px;padding:0 10px;font-size:13px}
+tfoot td{font-weight:600;border-top:2px solid var(--line)}
+.more{margin-top:10px}
+</style>
+ <div class="lh">
+  <h3 id="ledT">Ledger</h3>
+  <div class="f">
+   <select id="typeF" aria-label="Filter by type"><option value="">All entries</option><option value="material">Material</option><option value="cash">Cash</option><option value="po">PO</option><option value="return">Returned</option></select>
+   <input id="textF" type="search" placeholder="Search item, PO, make" aria-label="Search ledger">
+   <button id="csv" type="button">Export CSV</button>
+  </div>
+ </div>
+ <div class="scroll">
+ <table class="stack" id="ledger">
+  <thead><tr><th>#</th><th>Date</th><th>Type</th><th>Details</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Disc %</th><th class="n">GST %</th><th class="n">Total ₹</th><th>Remarks</th><th></th></tr></thead>
+  <tbody></tbody>
+  <tfoot></tfoot>
+ </table>
+ </div>
+ <button class="more" id="more" type="button" hidden>Show all rows</button>
+
+<style>
+.ov{margin-top:30px}
+.ov h3{font-size:20px;margin-bottom:8px}
+#ovT tbody tr{cursor:pointer}
+#ovT tbody tr:hover td{background:var(--soft)}
+</style>
+ <div class="ov">
+  <h3 id="ovTitle">All scientists at this institute</h3>
+  <div class="scroll"><table class="stack" id="ovT"><thead><tr><th>Scientist</th><th class="n">Books</th><th class="n">Material</th><th class="n">Cash</th><th class="n">Returned</th><th class="n">PO net</th><th class="n">Balance</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <p style="font-size:13px;color:var(--mut)">Totals use active books only. Archived books (old copies, reference and closed sheets) are kept for history.</p>
+  <button id="csvAll" type="button">Export institute CSV</button>
+ </div>
+</section>
+</main>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:18px;width:min(440px,92vw)}
+dialog::backdrop{background:#0008}
+dialog h3{font-size:20px;margin-bottom:12px}
+dialog .grid{grid-template-columns:minmax(0,1fr)}
+dialog .fa{margin-top:14px;justify-content:flex-end}
+</style>
+<dialog id="dlg"><form method="dialog" id="dlgForm"><h3 id="dlgT"></h3><div class="grid" id="dlgBody"></div><div class="fa"><button type="button" id="dlgDel" hidden style="margin-inline-end:auto;color:#c33">Delete</button><button type="button" id="dlgCancel">Cancel</button><button class="pri" type="submit">Save</button></div></form></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const kin=n=>{n=Math.abs(+n||0);return n>=1e7?'₹'+(n/1e7).toFixed(2)+' Cr':n>=1e5?'₹'+(n/1e5).toFixed(2)+' L':inr(n)};
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fyOf=s=>{if(!s||!/^\d{4}-\d\d/.test(s))return'';const [y,m]=s.split('-').map(Number);const a=m>=4?y:y-1;return a+'-'+String((a+1)%100).padStart(2,'0')};
+const fmtD=s=>{if(!s)return'';const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const TL={material:'Material',cash:'Cash',po:'PO',return:'Returned'};
+const sign=e=>(e.type==='po'||e.type==='return')?-1:1;
+const LIMIT=150;
+
+let db=null,inst=[],sci=[],books=[],curI='',curS='',curB='',type='material',editRef=null,showAll=false,loaded={i:0,s:0,b:0};
+try{curI=localStorage.getItem('amr_i')||'';curS=localStorage.getItem('amr_s')||'';curB=localStorage.getItem('amr_b')||''}catch(e){}
+const remember=()=>{try{localStorage.setItem('amr_i',curI);localStorage.setItem('amr_s',curS);localStorage.setItem('amr_b',curB)}catch(e){}};
+
+function calcLine(o){
+ if(o.type==='cash')return{amount:num(o.amount),total:num(o.amount)};
+ if(o.type==='po'){const g=num(o.poAmt),d=g*num(o.poDed)/100;return{ded:d,total:g-d}}
+ const a=num(o.qty)*num(o.rate),da=a*num(o.disc)/100,t=a-da,ga=t*num(o.gst)/100;
+ return{amount:a,discAmt:da,taxable:t,gstAmt:ga,total:t+ga};
+}
+function sums(rows){const s={material:0,cash:0,po:0,return:0};for(const e of rows)s[e.type]=(s[e.type]||0)+num(e.total);s.bal=s.material+s.cash-s.return-s.po;return s}
+const sciBooks=id=>books.filter(b=>b.sci===id).sort((a,b)=>(b.status==='active')-(a.status==='active')||(b.at||0)-(a.at||0));
+const activeRows=id=>books.filter(b=>b.sci===id&&b.status==='active').flatMap(b=>(b.rows||[]).map(r=>({...r,_b:b.id})));
+const sciTot=id=>{const s=sums(activeRows(id));s.n=books.filter(b=>b.sci===id).length;return s};
+
+/* ---------- render ---------- */
+function renderInst(){
+ const list=inst.slice().sort((a,b)=>a.name.localeCompare(b.name));
+ if(!list.some(i=>i.id===curI))curI=list[0]?.id||'';
+ $('#insts').innerHTML=list.map(i=>{let bal=0,c=0;for(const s of sci)if(s.inst===i.id){bal+=sciTot(s.id).bal;c++}
+  return `<button type="button" data-i="${esc(i.id)}" aria-pressed="${i.id===curI}"><small>${esc(i.name)} · ${c} scientists</small><b>${bal<-0.5?'−':''}${kin(bal)}</b></button>`}).join('')||'<span>No institutes yet</span>';
+}
+function renderSci(){
+ const q=$('#sciSearch').value.trim().toLowerCase();
+ const list=sci.filter(s=>s.inst===curI).sort((a,b)=>a.name.localeCompare(b.name));
+ if(!list.some(s=>s.id===curS))curS=list[0]?.id||'';
+ const shown=list.filter(s=>!q||s.name.toLowerCase().includes(q));
+ $('#sciList').innerHTML=shown.length?shown.map(s=>{const b=sciTot(s.id).bal;
+  return `<li><button type="button" data-id="${esc(s.id)}" aria-current="${s.id===curS}"><span>${esc(s.name)}</span><small class="${b>0.5?'pos':b<-0.5?'neg':''}">${kin(b)}</small></button></li>`}).join('')
+  :`<li class="empty">${list.length?'No match':'No scientists yet. Use + Add.'}</li>`;
+}
+function curRows(){
+ if(curB==='*')return activeRows(curS);
+ const b=books.find(x=>x.id===curB);return b?(b.rows||[]).map(r=>({...r,_b:b.id})):[];
+}
+function renderBooks(){
+ const bl=sciBooks(curS);
+ if(curB!=='*'&&!bl.some(b=>b.id===curB))curB=bl.filter(b=>b.status==='active').length>1?'*':(bl[0]?.id||'');
+ const t=sums(activeRows(curS));
+ $('#books').innerHTML=(bl.length?`<button type="button" data-b="*" aria-pressed="${curB==='*'}"><b>All active books</b><small>${bl.filter(b=>b.status==='active').length} active · ${t.bal<-0.5?'−':''}${kin(t.bal)}</small></button>`:'')+
+  bl.map(b=>{const s=sums(b.rows||[]);return `<button type="button" data-b="${esc(b.id)}" aria-pressed="${b.id===curB}" class="${b.status==='active'?'':'arch'}" title="${esc(b.title||b.name)}"><b>${esc(b.name)}</b><small>${b.status==='active'?'Active':'Archived'} · ${(b.rows||[]).length} rows · ${s.bal<-0.5?'−':''}${kin(s.bal)}</small></button>`}).join('')+
+  (curS?`<button type="button" id="newBook"><b>+ New book</b><small>start a new period</small></button>`:'');
+ const b=books.find(x=>x.id===curB);
+ $('#bkBar').innerHTML=b?`<span class="badge ${b.status==='active'?'':'a'}">${b.status==='active'?'Active':'Archived'}</span><span>${esc(b.title||'')}${b.period?' · '+esc(b.period):''}${b.src?' · from '+esc(b.src):''}</span><button type="button" id="togB">${b.status==='active'?'Archive this book':'Make active'}</button><button type="button" id="renB">Rename</button>`
+  :curB==='*'?'<span>Combined view of all active books. New entries go to the book you pick in the form.</span>':'';
+ const act=bl.filter(x=>x.status==='active'),pick=$('#eBook');
+ const opts=(curB==='*'?act:bl.filter(x=>x.id===curB));
+ pick.innerHTML=opts.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+ $('#bookPick').hidden=curB!=='*'||opts.length<2;
+}
+function renderFy(rows){
+ const fys=[...new Set(rows.map(e=>fyOf(e.date)).filter(Boolean))].sort().reverse();
+ const sel=$('#fySel'),v=sel.value;
+ sel.innerHTML='<option value="">All years</option>'+fys.map(f=>`<option${f===v?' selected':''}>${esc(f)}</option>`).join('');
+}
+function renderDetail(){
+ const s=sci.find(x=>x.id===curS);
+ $('#sciName').textContent=s?s.name:'Choose a scientist';
+ const ins=inst.find(i=>i.id===curI);
+ $('#sciMeta').textContent=s?[ins?.name,s.dept,s.phone,s.note].filter(Boolean).join(' · '):'';
+ $('#editSci').disabled=!s;
+ renderBooks();
+ const base=curRows();renderFy(base);
+ const fy=$('#fySel').value,all=base.filter(e=>!fy||fyOf(e.date)===fy);
+ const t=sums(all);
+ $('#fMat').textContent=inr(t.material);$('#fCash').textContent=inr(t.cash);$('#fRet').textContent=inr(t.return);$('#fPo').textContent=inr(t.po);
+ $('#fBal').textContent=inr(Math.abs(t.bal));
+ $('#fBalL').textContent=t.bal>0.5?'Balance to receive':t.bal<-0.5?'Advance pending with us':'Balance (settled)';
+ $('#form').hidden=!s||(curB!=='*'&&!books.some(b=>b.id===curB))||(curB==='*'&&!$('#eBook').options.length);
+ const tf=$('#typeF').value,q=$('#textF').value.trim().toLowerCase();
+ const rows=all.filter(e=>(!tf||e.type===tf)&&(!q||[e.desc,e.cat,e.make,e.poNo,e.comp,e.rem,e.mode,e.ind].join(' ').toLowerCase().includes(q)));
+ const many=curB==='*';
+ const bn=id=>books.find(b=>b.id===id)?.name||'';
+ const vis=showAll?rows:rows.slice(-LIMIT);
+ $('#ledT').textContent=curB==='*'?'Ledger · all active books':'Ledger'+(books.find(b=>b.id===curB)?' · '+bn(curB):'');
+ const off=rows.length-vis.length;
+ $('#ledger tbody').innerHTML=vis.length?vis.map((e,i)=>{
+  let det;
+  if(e.type==='po')det=`<b>${esc(e.poNo||'PO')}</b> ${esc(e.comp||'')}<br><small>PO ${inr(e.poAmt)}${num(e.ded)?' − '+esc(e.poDed)+'% ('+inr(e.ded)+')':''}${e.ind?' · '+esc(e.ind):''}</small>`;
+  else if(e.type==='cash')det=esc(e.desc||'Cash')+(e.mode?`<br><small>${esc(e.mode)}</small>`:'');
+  else det=esc(e.desc)+((e.cat||e.make)?`<br><small>${esc([e.make,e.cat].filter(Boolean).join(' · '))}</small>`:'');
+  if(many)det+=`<br><small>Book: ${esc(bn(e._b))}</small>`;
+  const m=e.type==='material'||e.type==='return';
+  return `<tr><td>${off+i+1}</td><td style="white-space:nowrap">${fmtD(e.date)}</td><td><span class="tag ${e.type}">${TL[e.type]}</span></td><td>${det}</td><td class="n">${m&&e.qty!=null?esc(e.qty):''}</td><td class="n">${m&&e.rate!=null?inr(e.rate):''}</td><td class="n">${m&&e.disc!=null?esc(e.disc):''}</td><td class="n">${m&&e.gst!=null?esc(e.gst):''}</td><td class="n"><b>${sign(e)<0?'− ':''}${inr(e.total)}</b></td><td>${esc(e.rem)}</td><td style="white-space:nowrap"><button class="rb" type="button" data-ed="${esc(e._b)}|${esc(e.id)}">Edit</button> <button class="rb" type="button" data-del="${esc(e._b)}|${esc(e.id)}">Delete</button></td></tr>`}).join('')
+  :`<tr><td colspan="11" class="empty">${s?'No entries here yet.':'Select a scientist on the left.'}</td></tr>`;
+ $('#more').hidden=!off;$('#more').textContent=`Show all ${rows.length} rows (${off} older hidden)`;
+ $('#ledger tfoot').innerHTML=rows.length?`<tr><td colspan="8">Total of ${rows.length} entries shown by the filter</td><td class="n">${inr(rows.reduce((a,e)=>a+sign(e)*num(e.total),0))}</td><td colspan="2"></td></tr>`:'';
+ renderOv();
+}
+function renderOv(){
+ const i=inst.find(x=>x.id===curI);
+ $('#ovTitle').textContent='All scientists at '+(i?i.name:'this institute');
+ const list=sci.filter(s=>s.inst===curI).sort((a,b)=>a.name.localeCompare(b.name));
+ const tot={material:0,cash:0,return:0,po:0,bal:0};
+ $('#ovT tbody').innerHTML=list.map(s=>{const t=sciTot(s.id);for(const k in tot)tot[k]+=t[k];
+  return `<tr data-s="${esc(s.id)}"><td>${esc(s.name)}</td><td class="n">${t.n}</td><td class="n">${inr(t.material)}</td><td class="n">${inr(t.cash)}</td><td class="n">${inr(t.return)}</td><td class="n">${inr(t.po)}</td><td class="n ${t.bal>0.5?'pos':t.bal<-0.5?'neg':''}"><b>${t.bal<-0.5?'−':''}${inr(Math.abs(t.bal))}</b></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No scientists yet</td></tr>';
+ $('#ovT tfoot').innerHTML=list.length?`<tr><td>Total</td><td></td><td class="n">${inr(tot.material)}</td><td class="n">${inr(tot.cash)}</td><td class="n">${inr(tot.return)}</td><td class="n">${inr(tot.po)}</td><td class="n">${tot.bal<-0.5?'−':''}${inr(Math.abs(tot.bal))}</td></tr>`:'';
+}
+let mk=0;
+function renderMakes(){if(mk)return;const s=new Set();for(const b of books)for(const r of b.rows||[]){if(r.make)s.add(r.make);if(r.comp)s.add(r.comp)}
+ if(s.size){mk=1;$('#makes').innerHTML=[...s].sort().slice(0,400).map(m=>`<option value="${esc(m)}">`).join('')}}
+let raf=0;
+function renderAll(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{renderInst();renderSci();renderDetail();renderMakes();remember()})}
+
+/* ---------- form ---------- */
+function setType(t){
+ type=t;
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+ document.querySelectorAll('[data-only]').forEach(el=>el.hidden=!el.dataset.only.split(' ').includes(t));
+ $('#descL').textContent=t==='cash'?'Paid to / purpose':'Description of item';
+ updCalc();
+}
+function readForm(){
+ const o={type,date:$('#eDate').value,rem:$('#eRem').value.trim()};
+ if(type==='material'||type==='return')Object.assign(o,{cat:$('#eCat').value.trim(),make:$('#eMake').value.trim(),desc:$('#eDesc').value.trim(),qty:num($('#eQty').value),rate:num($('#eRate').value),disc:num($('#eDisc').value),gst:num($('#eGst').value)});
+ if(type==='cash')Object.assign(o,{desc:$('#eDesc').value.trim(),amount:num($('#eAmt').value),mode:$('#eMode').value.trim()});
+ if(type==='po')Object.assign(o,{poNo:$('#ePoNo').value.trim(),comp:$('#eComp').value.trim(),poAmt:num($('#ePoAmt').value),poDed:num($('#ePoDed').value),ind:$('#eInd').value.trim()});
+ const c=calcLine(o);for(const k in c)c[k]=Math.round(c[k]*100)/100;
+ return Object.assign(o,c);
+}
+function updCalc(){
+ const o=readForm();
+ $('#calc').innerHTML=type==='po'?`Deduction <b>${inr(o.ded)}</b> · Net PO amount (credit) <b>${inr(o.total)}</b>`
+  :type==='cash'?`Cash total <b>${inr(o.total)}</b>`
+  :`Amount <b>${inr(o.amount)}</b> · Disc <b>${inr(o.discAmt)}</b> · Taxable <b>${inr(o.taxable)}</b> · GST <b>${inr(o.gstAmt)}</b> · Total <b>${inr(o.total)}</b>`;
+}
+function clearForm(){
+ for(const id of ['eCat','eMake','eDesc','eRate','eAmt','eMode','ePoNo','eComp','ePoAmt','eInd','eRem'])$('#'+id).value='';
+ $('#eQty').value=1;editRef=null;$('#saveBtn').textContent='Add entry';$('#cancelEdit').hidden=true;updCalc();
+}
+function loadEntry(bid,e){
+ editRef={b:bid,id:e.id};setType(e.type);
+ const set=(id,v)=>{$('#'+id).value=v??''};
+ set('eDate',e.date);set('eCat',e.cat);set('eMake',e.make);set('eDesc',e.desc);set('eQty',e.qty);set('eRate',e.rate);set('eDisc',e.disc);
+ if(e.gst!=null){const g=$('#eGst');if(![...g.options].some(o=>o.value==String(e.gst)))g.insertAdjacentHTML('beforeend',`<option>${esc(e.gst)}</option>`);g.value=String(e.gst)}
+ set('eAmt',e.amount??(e.type==='cash'?e.total:''));set('eMode',e.mode);set('ePoNo',e.poNo);set('eComp',e.comp);set('ePoAmt',e.poAmt);set('ePoDed',e.poDed);set('eInd',e.ind);set('eRem',e.rem);
+ if(e.type!=='cash'&&e.type!=='po'&&(e.qty==null||e.rate==null)){set('eQty',1);set('eRate',e.taxable??e.total);if(e.gst==null){$('#eGst').value='0';set('eDisc',0)}}
+ $('#saveBtn').textContent='Save changes';$('#cancelEdit').hidden=false;updCalc();
+ $('#form').scrollIntoView({block:'start'});
+}
+const msg=t=>{$('#formMsg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('#formMsg').textContent='',5000)};
+
+/* ---------- dialog ---------- */
+function openDlg(title,fields,onSave,onDel){
+ $('#dlgT').textContent=title;
+ $('#dlgBody').innerHTML=fields.map(f=>f.opts?`<label>${esc(f.l)}<select data-k="${f.k}">${f.opts.map(o=>`<option value="${esc(o[0])}"${o[0]===f.v?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`
+  :`<label>${esc(f.l)}<input data-k="${f.k}" value="${esc(f.v||'')}"${f.req?' required':''}></label>`).join('');
+ const d=$('#dlgDel');d.hidden=!onDel;delete d.dataset.c;d.textContent='Delete';
+ d.onclick=()=>{if(d.dataset.c){onDel();$('#dlg').close()}else{d.dataset.c=1;d.textContent='Tap again to delete'}};
+ $('#dlgForm').onsubmit=ev=>{ev.preventDefault();const o={};$('#dlgBody').querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());onSave(o);$('#dlg').close()};
+ $('#dlg').showModal();$('#dlgBody input')?.focus();
+}
+$('#dlgCancel').onclick=()=>$('#dlg').close();
+
+/* ---------- writes ---------- */
+const clean=o=>{const r={};for(const k in o)if(k!=='id'&&k[0]!=='_')r[k]=o[k];return r};
+async function put(col,id,data){if(!db){msg('Not connected to shared data');return false}try{await db.doc(col+'/'+id).set(data);return true}catch(e){msg('Could not save: '+(e.message||e));return false}}
+async function del(col,id){if(!db)return;try{await db.doc(col+'/'+id).delete()}catch(e){msg('Could not delete: '+(e.message||e))}}
+async function editBook(bid,fn){
+ if(!db){msg('Not connected');return false}
+ try{const snap=await db.doc('books/'+bid).get();if(!snap.exists){msg('Book not found');return false}
+  const d={...snap.data()};d.rows=(d.rows||[]).map(r=>({...r}));fn(d);await db.doc('books/'+bid).set(d);return true}
+ catch(e){msg('Could not save: '+(e.message||e));return false}
+}
+
+/* ---------- events ---------- */
+$('#insts').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;curI=b.dataset.i;curS='';curB='';showAll=false;renderAll()};
+$('#insts').ondblclick=e=>{const b=e.target.closest('[data-i]');const i=inst.find(x=>x.id===b?.dataset.i);if(!i)return;
+ openDlg('Edit institute',[{l:'Institute name',k:'name',v:i.name,req:1},{l:'City',k:'city',v:i.city}],o=>put('institutes',i.id,{...clean(i),...o}),
+  sci.some(s=>s.inst===i.id)?null:()=>del('institutes',i.id))};
+$('#addInst').onclick=()=>openDlg('Add institute',[{l:'Institute name',k:'name',req:1},{l:'City',k:'city'}],o=>{if(!o.name)return;const id=uid('i');curI=id;put('institutes',id,{name:o.name,city:o.city,at:Date.now()})});
+$('#addSci').onclick=()=>{if(!curI){msg('Add an institute first');return}
+ openDlg('Add scientist',[{l:'Name',k:'name',req:1},{l:'Department / lab',k:'dept'},{l:'Phone',k:'phone'},{l:'Note',k:'note'}],async o=>{if(!o.name)return;const id=uid('s'),bid=uid('b');curS=id;curB=bid;
+  await put('scientists',id,{...o,inst:curI,at:Date.now()});
+  put('books',bid,{sci:id,inst:curI,name:o.name+' '+(fyOf(today())||''),title:'',status:'active',rows:[],at:Date.now()})})};
+$('#editSci').onclick=()=>{const s=sci.find(x=>x.id===curS);if(!s)return;
+ openDlg('Edit scientist',[{l:'Name',k:'name',v:s.name,req:1},{l:'Department / lab',k:'dept',v:s.dept},{l:'Phone',k:'phone',v:s.phone},{l:'Note',k:'note',v:s.note},{l:'Institute',k:'inst',v:s.inst,opts:inst.map(i=>[i.id,i.name])}],async o=>{
+  await put('scientists',s.id,{...clean(s),...o});
+  if(o.inst!==s.inst){for(const b of books.filter(b=>b.sci===s.id))await editBook(b.id,d=>{d.inst=o.inst});curI=o.inst}},
+  books.some(b=>b.sci===s.id&&(b.rows||[]).length)?null:async()=>{for(const b of books.filter(b=>b.sci===s.id))await del('books',b.id);del('scientists',s.id);curS=''})};
+$('#sciList').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;curS=b.dataset.id;curB='';showAll=false;clearForm();renderAll()};
+$('#ovT').onclick=e=>{const r=e.target.closest('tr[data-s]');if(!r)return;curS=r.dataset.s;curB='';showAll=false;clearForm();renderAll();$('#detail').scrollIntoView({block:'start'})};
+$('#sciSearch').oninput=renderSci;
+$('#books').onclick=e=>{
+ if(e.target.closest('#newBook')){const s=sci.find(x=>x.id===curS);if(!s)return;
+  openDlg('New book',[{l:'Book name',k:'name',v:s.name.replace(/^Dr\.?\s*/,'')+' '+fyOf(today()),req:1},{l:'Heading / period',k:'title',v:'Advance material '+fyOf(today())},{l:'Make other books archived?',k:'arch',v:'yes',opts:[['yes','Yes, archive the old books'],['no','No, keep them active']]}],async o=>{
+   const bid=uid('b');if(o.arch==='yes')for(const b of books.filter(b=>b.sci===curS&&b.status==='active'))await editBook(b.id,d=>{d.status='archived'});
+   curB=bid;put('books',bid,{sci:curS,inst:curI,name:o.name,title:o.title,status:'active',rows:[],at:Date.now()})});return}
+ const b=e.target.closest('[data-b]');if(!b)return;curB=b.dataset.b;showAll=false;clearForm();renderAll()};
+$('#bkBar').onclick=e=>{const b=books.find(x=>x.id===curB);if(!b)return;
+ if(e.target.id==='togB')editBook(b.id,d=>{d.status=d.status==='active'?'archived':'active'});
+ if(e.target.id==='renB')openDlg('Rename book',[{l:'Book name',k:'name',v:b.name,req:1},{l:'Heading / period',k:'title',v:b.title}],o=>editBook(b.id,d=>{d.name=o.name;d.title=o.title}),
+  (b.rows||[]).length?null:()=>{del('books',b.id);curB=''})};
+for(const id of ['fySel','typeF'])$('#'+id).onchange=()=>{showAll=false;renderDetail()};
+$('#textF').oninput=renderDetail;
+$('#more').onclick=()=>{showAll=true;renderDetail()};
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-t]');if(b)setType(b.dataset.t)};
+$('#form').oninput=updCalc;$('#form').onchange=updCalc;
+$('#cancelEdit').onclick=clearForm;
+$('#form').onsubmit=async ev=>{ev.preventDefault();if(!curS)return;
+ const o=readForm();if(!o.date){msg('Pick a date');return}
+ if(!(o.total>0)){msg('Enter an amount');return}
+ for(const k in o)if(o[k]===''||o[k]==null)delete o[k];
+ const bid=editRef?editRef.b:(curB==='*'?$('#eBook').value:curB);if(!bid){msg('Pick a book');return}
+ const was=!!editRef,rid=editRef?.id||uid('r');
+ const ok=await editBook(bid,d=>{const i=d.rows.findIndex(r=>r.id===rid);const row={...o,id:rid};if(i>=0)d.rows[i]=row;else d.rows.push(row)});
+ if(ok){msg(was?'Entry updated':'Entry added');const dt=$('#eDate').value;clearForm();$('#eDate').value=dt;$('#eDesc').focus()}
+};
+$('#ledger').onclick=e=>{
+ const ed=e.target.closest('[data-ed]'),dl=e.target.closest('[data-del]');
+ if(ed){const [bid,rid]=ed.dataset.ed.split('|');const r=books.find(b=>b.id===bid)?.rows?.find(x=>x.id===rid);if(r)loadEntry(bid,r)}
+ if(dl){const [bid,rid]=dl.dataset.del.split('|');
+  if(dl.dataset.c){editBook(bid,d=>{d.rows=d.rows.filter(r=>r.id!==rid)})}else{dl.dataset.c=1;dl.textContent='Confirm';setTimeout(()=>{delete dl.dataset.c;dl.textContent='Delete'},3000)}}
+};
+
+/* ---------- csv ---------- */
+const cq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function rowsCsv(list,extra){
+ const h=[...extra.map(x=>x[0]),'Date','Type','Cat No','Make','Description','Qty','Rate','Amount','Dis %','Dis Amt','Taxable','GST %','GST Amt','PO No','Company','PO Amt with GST','Deduct %','Deduct Amt','Total (signed)','Remarks'];
+ return [h.join(','),...list.map(e=>[...extra.map(x=>x[1](e)),fmtD(e.date),TL[e.type],e.cat,e.make,e.desc||e.mode,e.qty,e.rate,e.amount,e.disc,e.discAmt,e.taxable,e.gst,e.gstAmt,e.poNo,e.comp,e.poAmt,e.poDed,e.ded,(sign(e)*num(e.total)).toFixed(2),e.rem].map(cq).join(','))].join('\n');
+}
+async function save(name,text){
+ const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+const safe=s=>String(s||'').replace(/[^A-Za-z0-9 ._-]+/g,' ').trim().replace(/\s+/g,'_');
+const bname=id=>books.find(b=>b.id===id)?.name||'';
+$('#csv').onclick=()=>{const s=sci.find(x=>x.id===curS);if(!s)return;const fy=$('#fySel').value;
+ const rows=curRows().filter(e=>!fy||fyOf(e.date)===fy),t=sums(rows);
+ save(safe(s.name)+(curB==='*'?'_active':'_'+safe(bname(curB)))+(fy?'_'+fy:'')+'.csv',rowsCsv(rows,[['Book',e=>bname(e._b)]])+`\n\nMaterial supplied,${t.material.toFixed(2)}\nCash given,${t.cash.toFixed(2)}\nReturned,${t.return.toFixed(2)}\nPO received net,${t.po.toFixed(2)}\nBalance (+ to receive / - advance with us),${t.bal.toFixed(2)}`)};
+$('#csvAll').onclick=()=>{const i=inst.find(x=>x.id===curI);if(!i)return;
+ const rows=sci.filter(s=>s.inst===curI).flatMap(s=>activeRows(s.id).map(r=>({...r,_s:s.name})));
+ save(safe(i.name)+'_active_books.csv',rowsCsv(rows,[['Scientist',e=>e._s],['Book',e=>bname(e._b)]]))};
+
+/* ---------- start ---------- */
+$('#eDate').value=today();setType('material');
+const st=$('#status');
+const show=v=>{$('#gate').hidden=v!=='gate';$('#imp').hidden=v!=='imp';$('#app').hidden=v!=='app';$('#addInst').hidden=v!=='app'};
+if(!window.firebase||!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey||/PASTE/.test(window.FIREBASE_CONFIG.apiKey)){
+ show('none');st.textContent='Setup not finished: paste your Firebase settings into config.js (see SETUP guide).';
+}else{
+ firebase.initializeApp(window.FIREBASE_CONFIG);
+ const auth=firebase.auth();
+ db=firebase.firestore();
+ let unsubs=[],tm=0,checked=false;
+ $('#signIn').onclick=async()=>{$('#gateMsg').textContent='';try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){
+  if(e&&e.code==='auth/popup-blocked'){auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());return}
+  $('#gateMsg').textContent='Could not sign in: '+(e.message||e)}};
+ $('#signOut').onclick=()=>auth.signOut();
+ const stop=()=>{unsubs.forEach(u=>u());unsubs=[];clearTimeout(tm)};
+ const denied=err=>{stop();show('gate');$('#gateMsg').textContent=/permission/i.test(err.code||err.message||'')?'This Google account ('+(auth.currentUser?.email||'')+') is not allowed yet. Ask the owner to add your email in the Firebase rules, then sign in again.':'Could not load data: '+(err.message||err)};
+ auth.onAuthStateChanged(u=>{
+  stop();inst=[];sci=[];books=[];loaded={i:0,s:0,b:0};checked=false;
+  $('#who').textContent=u?u.email:'';$('#signOut').hidden=!u;
+  if(!u){show('gate');st.textContent='Please sign in.';return}
+  show('app');renderAll();st.textContent='Loading data…';
+  tm=setTimeout(()=>{st.textContent='Data is slow to load. Check your internet connection.'},10000);
+  const done=()=>{if(loaded.i&&loaded.s&&loaded.b){clearTimeout(tm);
+   if(!checked){checked=true;if(!books.length&&!inst.length){show('imp');return}}
+   const n=books.reduce((a,b)=>a+(b.rows||[]).length,0);st.textContent=`${inst.length} institutes · ${sci.length} scientists · ${books.length} books · ${n.toLocaleString('en-IN')} entries · saved for everyone with access`}};
+  const sub=(col,key,fn)=>unsubs.push(db.collection(col).onSnapshot(snap=>{fn(snap.docs.map(d=>({...d.data(),id:d.id})));if(!snap.metadata.fromCache)loaded[key]=1;if(key==='b')mk=0;renderAll();done()},denied));
+  sub('institutes','i',r=>inst=r);sub('scientists','s',r=>sci=r);sub('books','b',r=>books=r);
+ });
+ /* one-time import */
+ let impData=null;
+ $('#impFile').onchange=async e=>{const f=e.target.files[0];impData=null;$('#impBtn').disabled=true;if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d.books||!d.scientists||!d.institutes)throw new Error('This is not the register data file.');
+   impData=d;$('#impBtn').disabled=false;
+   const rows=Object.values(d.books).reduce((a,b)=>a+(b.rows||[]).length,0);
+   $('#impLog').textContent=`Found ${Object.keys(d.institutes).length} institutes, ${Object.keys(d.scientists).length} scientists, ${Object.keys(d.books).length} books, ${rows} entries.`}
+  catch(err){$('#impLog').textContent='Could not read file: '+(err.message||err)}};
+ $('#impBtn').onclick=async()=>{if(!impData)return;$('#impBtn').disabled=true;
+  const all=[];for(const col of ['institutes','scientists','books'])for(const [id,v] of Object.entries(impData[col]))all.push([col+'/'+id,v]);
+  try{for(let i=0;i<all.length;i+=40){const b=db.batch();for(const [p,v] of all.slice(i,i+40))b.set(db.doc(p),v);await b.commit();
+    $('#impLog').textContent=`Imported ${Math.min(i+40,all.length)} of ${all.length} items…`}
+   $('#impLog').textContent='Import finished.';show('app');renderAll()}
+  catch(err){$('#impLog').textContent='Import stopped: '+(err.message||err)+'. You can try again; nothing is duplicated.';$('#impBtn').disabled=false}};
+ $('#impSkip').onclick=()=>{show('app');renderAll()};
+}
+}
+</script>
+</body>
+</html>

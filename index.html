@@ -251,7 +251,8 @@ dialog h3{font-size:18px;margin-bottom:14px}
   <label data-f="po">PO no<input id="ePoNo"></label>
   <label data-f="po">Company<input id="eComp" list="makes"></label>
   <label data-f="po">PO amount with GST ₹<input id="ePoAmt" type="number" step="any" min="0"></label>
-  <label data-f="po">TDS + GST deduct %<input id="ePoDed" type="number" step="any" min="0" value="20"></label>
+  <label data-f="po">TDS %<input id="eTds" type="number" step="any" min="0" value="2"></label>
+  <label data-f="po">GST %<input id="eGstD" type="number" step="any" min="0" value="18"></label>
   <label data-f="po">Indentor<input id="eInd"></label>
   <label class="w2">Remarks<input id="eRem"></label>
   <div class="w2" data-f="po">
@@ -306,10 +307,19 @@ const remember=()=>{try{localStorage.setItem('amr3',JSON.stringify({i:curI,s:cur
 /* ---------- money ---------- */
 function calcLine(o){
  if(o.type==='cash'||o.type==='pay')return{amount:num(o.amount),total:num(o.amount)};
- if(o.type==='po'){const g=num(o.poAmt),d=g*num(o.poDed)/100;return{ded:d,total:g-d}}
+ if(o.type==='po'){const g=num(o.poAmt),ta=g*num(o.tdsPct)/100,ga=g*num(o.gstPct)/100;return{tdsAmt:ta,gstDed:ga,poDed:num(o.tdsPct)+num(o.gstPct),ded:ta+ga,total:g-ta-ga}}
  const a=num(o.qty)*num(o.rate),da=a*num(o.disc)/100,t=a-da,ga=t*num(o.gst)/100;
  return{amount:a,discAmt:da,taxable:t,gstAmt:ga,total:t+ga};
 }
+// TDS / GST of a PO; older entries only have one combined deduction (20% = 2% TDS + 18% GST)
+function poSplit(e){
+ if(e.tdsAmt!=null||e.gstDed!=null)return{tds:num(e.tdsAmt),gst:num(e.gstDed),tdsPct:e.tdsPct,gstPct:e.gstPct,known:true};
+ const d=num(e.ded),p=num(e.poDed);
+ if(Math.abs(p-20)<0.01)return{tds:d*2/20,gst:d*18/20,tdsPct:2,gstPct:18,known:true};
+ return{tds:d,gst:0,tdsPct:p,gstPct:0,known:false};
+}
+function poTot(rows){const t={gross:0,tds:0,gst:0,net:0};for(const e of rows)if(e.type==='po'){const s=poSplit(e);t.gross+=num(e.poAmt);t.tds+=s.tds;t.gst+=s.gst;t.net+=num(e.total)}t.pct=t.gross?(t.tds+t.gst)/t.gross*100:0;return t}
+const pct=v=>(Math.round(v*100)/100)+'%';
 function sums(rows){const s={material:0,return:0,cash:0,pay:0,po:0};for(const e of rows)s[e.type]=(s[e.type]||0)+num(e.total);s.bal=s.material+s.cash-s.return-s.po-s.pay;return s}
 const sciBooks=id=>books.filter(b=>b.sci===id).sort((a,b)=>(b.status==='active')-(a.status==='active')||(b.at||0)-(a.at||0));
 const activeRows=id=>books.filter(b=>b.sci===id&&b.status==='active').flatMap(b=>(b.rows||[]).map(r=>({...r,_b:b.id})));
@@ -378,7 +388,8 @@ function renderList(scope){
  const fy=fs.value,q=$('#q').value.trim().toLowerCase();
  const rows=base.filter(e=>(!fy||fyOf(e.date)===fy)&&(!q||[e.desc,e.cat,e.make,e.poNo,e.comp,e.rem,e.mode,e.ind].join(' ').toLowerCase().includes(q)));
  const many=curB==='*'&&sciBooks(curS).filter(b=>b.status==='active').length>1;
- const vis=showAll?rows:rows.slice(-LIMIT),off=rows.length-vis.length;
+ rows.forEach((e,i)=>e._i=i);rows.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b._i-a._i);
+ const vis=showAll?rows:rows.slice(0,LIMIT),off=rows.length-vis.length;
  const bk=e=>many?`<br><small>${esc(bname(e._b))}</small>`:'';
  const act=e=>`<td class="acts"><button type="button" data-ed="${esc(e._b)}|${esc(e.id)}">Edit</button><button type="button" class="del" data-del="${esc(e._b)}|${esc(e.id)}">Delete</button></td>`;
  let head,body,foot;
@@ -393,31 +404,33 @@ function renderList(scope){
   const t=sums(rows);foot=`<tr><td colspan="4">${rows.length} entries</td><td class="n">${inr(t.cash-t.pay)}</td><td colspan="2"></td></tr>`;
   $('#tot').innerHTML=`Cash given <b>${inr(t.cash)}</b>${t.pay?` · Payments <b>${inr(t.pay)}</b>`:''}`;
  }else{
-  head='<tr><th>Date</th><th>PO no</th><th>Company</th><th>Indentor</th><th class="n">PO amount</th><th class="n">Deduct</th><th class="n">Net</th><th>Bills</th><th></th></tr>';
-  body=vis.map(e=>`<tr><td style="white-space:nowrap">${fmtD(e.date)}</td><td>${esc(e.poNo)}${bk(e)}${e.rem?`<br><small>${esc(e.rem)}</small>`:''}</td><td>${esc(e.comp)}</td><td>${esc(e.ind)}</td><td class="n">${inr(e.poAmt)}</td><td class="n">${num(e.ded)?esc(e.poDed)+'%':''}</td><td class="n"><b>${inr(e.total)}</b></td><td>${(e.bills||[]).map(f=>`<span class="bill" data-file="${esc(f.fid)}" title="Open ${esc(f.name)}">📄 ${esc(f.name.length>18?f.name.slice(0,16)+'…':f.name)}</span>`).join('')||'<small>—</small>'}</td>${act(e)}</tr>`).join('');
-  const t=sums(rows);foot=`<tr><td colspan="4">${rows.length} POs</td><td class="n">${inr(rows.reduce((a,e)=>a+num(e.poAmt),0))}</td><td></td><td class="n">${inr(t.po)}</td><td colspan="2"></td></tr>`;
-  $('#tot').innerHTML=`Net PO received <b>${inr(t.po)}</b>`;
+  head='<tr><th>Date</th><th>PO no</th><th>Company</th><th>Indentor</th><th class="n">PO amount</th><th class="n">TDS</th><th class="n">GST</th><th class="n">Net</th><th>Bills</th><th></th></tr>';
+  const pd=(a,p)=>a?`${inr(a)}<br><small>${pct(num(p))}</small>`:'';
+  body=vis.map(e=>`<tr><td style="white-space:nowrap">${fmtD(e.date)}</td><td>${esc(e.poNo)}${bk(e)}${e.rem?`<br><small>${esc(e.rem)}</small>`:''}</td><td>${esc(e.comp)}</td><td>${esc(e.ind)}</td><td class="n">${inr(e.poAmt)}</td>${(s=>`<td class="n">${pd(s.tds,s.tdsPct)}${s.known?'':'<br><small>TDS + GST together</small>'}</td><td class="n">${pd(s.gst,s.gstPct)}</td>`)(poSplit(e))}<td class="n"><b>${inr(e.total)}</b></td><td>${(e.bills||[]).map(f=>`<span class="bill" data-file="${esc(f.fid)}" title="Open ${esc(f.name)}">📄 ${esc(f.name.length>18?f.name.slice(0,16)+'…':f.name)}</span>`).join('')||'<small>—</small>'}</td>${act(e)}</tr>`).join('');
+  const t=poTot(rows);foot=`<tr><td colspan="4">${rows.length} POs</td><td class="n">${inr(t.gross)}</td><td class="n">${inr(t.tds)}</td><td class="n">${inr(t.gst)}</td><td class="n">${inr(t.net)}</td><td colspan="2"></td></tr>`;
+  $('#tot').innerHTML=`Net PO received <b>${inr(t.net)}</b> · Deduction <b>${pct(t.pct)}</b>`;
  }
  const cols=(head.match(/<th/g)||[]).length;
  $('#tbl thead').innerHTML=head;
  $('#tbl tbody').innerHTML=body||`<tr><td colspan="${cols}" class="empty">Nothing here yet.</td></tr>`;
  $('#tbl').querySelector('tfoot')?.remove();
  if(rows.length)$('#tbl').insertAdjacentHTML('beforeend','<tfoot>'+foot+'</tfoot>');
- $('#more').hidden=!off;$('#more').textContent=`Show all ${rows.length} (${off} older hidden)`;
+ $('#more').hidden=!off;$('#more').textContent=`Show all ${rows.length} (${off} older entries hidden)`;
 }
 function figs(t){return [['Material',t.material],['Returned',t.return],['Cash given',t.cash],['PO received (net)',t.po],['Payments',t.pay]].filter(x=>x[1]||x[0]==='Material'||x[0]==='PO received (net)').map(x=>`<div><span>${x[0]}</span><b>${inr(x[1])}</b></div>`).join('')+`<div><span>${balTxt(t.bal)}</span><b class="${cls(t.bal)}">${inr(Math.abs(t.bal))}</b></div>`}
 function renderSum(s,bl,scope){
- $('#sGrand').innerHTML=figs(sums(activeRows(s.id)));
+ const pt=poTot(activeRows(s.id));
+ $('#sGrand').innerHTML=figs(sums(activeRows(s.id)))+`<div><span>PO amount (with GST)</span><b>${inr(pt.gross)}</b></div><div><span>TDS deducted</span><b>${inr(pt.tds)}</b></div><div><span>GST deducted</span><b>${inr(pt.gst)}</b></div><div><span>Deduction %</span><b>${pct(pt.pct)}</b></div>`;
  const list=bl.filter(b=>showOld||b.status==='active');
  const tot={material:0,return:0,cash:0,pay:0,po:0,bal:0};
- $('#sBooks').innerHTML='<thead><tr><th>Book</th><th>Status</th><th class="n">Material</th><th class="n">Cash</th><th class="n">PO net</th><th class="n">Returns + payments</th><th class="n">Balance</th></tr></thead><tbody>'+
+ $('#sBooks').innerHTML='<thead><tr><th>Book</th><th>Status</th><th class="n">Material</th><th class="n">Cash</th><th class="n">PO net</th><th class="n">Deduct %</th><th class="n">Returns + payments</th><th class="n">Balance</th></tr></thead><tbody>'+
   (list.map(b=>{const t=sums(b.rows||[]);if(b.status==='active')for(const k in tot)tot[k]+=t[k];
-   return `<tr class="click" data-book="${esc(b.id)}"><td>${esc(b.name)}<br><small>${esc(b.period||'')}</small></td><td>${b.status==='active'?'Active':'<span class="mut">Old</span>'}</td><td class="n">${inr(t.material)}</td><td class="n">${inr(t.cash)}</td><td class="n">${inr(t.po)}</td><td class="n">${inr(t.return+t.pay)}</td><td class="n ${cls(t.bal)}"><b>${t.bal<-0.5?'−':''}${inr(Math.abs(t.bal))}</b></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No books</td></tr>')+
-  `</tbody><tfoot><tr><td colspan="2">Active books</td><td class="n">${inr(tot.material)}</td><td class="n">${inr(tot.cash)}</td><td class="n">${inr(tot.po)}</td><td class="n">${inr(tot.return+tot.pay)}</td><td class="n">${tot.bal<-0.5?'−':''}${inr(Math.abs(tot.bal))}</td></tr></tfoot>`;
+   return `<tr class="click" data-book="${esc(b.id)}"><td>${esc(b.name)}<br><small>${esc(b.period||'')}</small></td><td>${b.status==='active'?'Active':'<span class="mut">Old</span>'}</td><td class="n">${inr(t.material)}</td><td class="n">${inr(t.cash)}</td><td class="n">${inr(t.po)}</td><td class="n">${(p=>p.gross?pct(p.pct):'')(poTot(b.rows||[]))}</td><td class="n">${inr(t.return+t.pay)}</td><td class="n ${cls(t.bal)}"><b>${t.bal<-0.5?'−':''}${inr(Math.abs(t.bal))}</b></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">No books</td></tr>')+
+  `</tbody><tfoot><tr><td colspan="2">Active books</td><td class="n">${inr(tot.material)}</td><td class="n">${inr(tot.cash)}</td><td class="n">${inr(tot.po)}</td><td class="n">${pt.gross?pct(pt.pct):''}</td><td class="n">${inr(tot.return+tot.pay)}</td><td class="n">${tot.bal<-0.5?'−':''}${inr(Math.abs(tot.bal))}</td></tr></tfoot>`;
  const by={};for(const e of activeRows(s.id)){const f=fyOf(e.date)||'No date';(by[f]=by[f]||[]).push(e)}
  const ks=Object.keys(by).sort().reverse();
- $('#sFy').innerHTML='<thead><tr><th>Financial year</th><th class="n">Material</th><th class="n">Cash</th><th class="n">PO net</th><th class="n">Returns + payments</th><th class="n">Change in balance</th></tr></thead><tbody>'+
-  (ks.map(k=>{const t=sums(by[k]);return `<tr><td>${esc(k)}</td><td class="n">${inr(t.material)}</td><td class="n">${inr(t.cash)}</td><td class="n">${inr(t.po)}</td><td class="n">${inr(t.return+t.pay)}</td><td class="n ${cls(t.bal)}">${t.bal<-0.5?'−':''}${inr(Math.abs(t.bal))}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No entries</td></tr>')+'</tbody>';
+ $('#sFy').innerHTML='<thead><tr><th>Financial year</th><th class="n">Material</th><th class="n">Cash</th><th class="n">PO net</th><th class="n">Deduct %</th><th class="n">Returns + payments</th><th class="n">Change in balance</th></tr></thead><tbody>'+
+  (ks.map(k=>{const t=sums(by[k]),p=poTot(by[k]);return `<tr><td>${esc(k)}</td><td class="n">${inr(t.material)}</td><td class="n">${inr(t.cash)}</td><td class="n">${inr(t.po)}</td><td class="n">${p.gross?pct(p.pct):''}</td><td class="n">${inr(t.return+t.pay)}</td><td class="n ${cls(t.bal)}">${t.bal<-0.5?'−':''}${inr(Math.abs(t.bal))}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No entries</td></tr>')+'</tbody>';
 }
 
 /* ---------- overview ---------- */
@@ -492,11 +505,11 @@ function readE(){
  const o={type:eType,date:$('#eDate').value,rem:$('#eRem').value.trim()};
  if(eType==='material'||eType==='return')Object.assign(o,{cat:$('#eCat').value.trim(),make:$('#eMake').value.trim(),desc:$('#eDesc').value.trim(),qty:num($('#eQty').value),rate:num($('#eRate').value),disc:num($('#eDisc').value),gst:num($('#eGst').value)});
  if(eType==='cash'||eType==='pay')Object.assign(o,{desc:$('#eDesc').value.trim(),amount:num($('#eAmt').value),mode:$('#eMode').value.trim()});
- if(eType==='po')Object.assign(o,{poNo:$('#ePoNo').value.trim(),comp:$('#eComp').value.trim(),poAmt:num($('#ePoAmt').value),poDed:num($('#ePoDed').value),ind:$('#eInd').value.trim()});
+ if(eType==='po')Object.assign(o,{poNo:$('#ePoNo').value.trim(),comp:$('#eComp').value.trim(),poAmt:num($('#ePoAmt').value),tdsPct:num($('#eTds').value),gstPct:num($('#eGstD').value),ind:$('#eInd').value.trim()});
  const c=calcLine(o);for(const k in c)c[k]=Math.round(c[k]*100)/100;return Object.assign(o,c);
 }
 function updCalc(){const o=readE();
- $('#eCalc').innerHTML=eType==='po'?`Deduction <b>${inr(o.ded)}</b> · Net PO <b>${inr(o.total)}</b>`:(eType==='cash'||eType==='pay')?`Amount <b>${inr(o.total)}</b>${eType==='pay'?' (reduces the balance)':''}`:
+ $('#eCalc').innerHTML=eType==='po'?`TDS <b>${inr(o.tdsAmt)}</b> · GST <b>${inr(o.gstDed)}</b> · Total deduction <b>${inr(o.ded)}</b> (${pct(o.poDed)}) · Net PO <b>${inr(o.total)}</b>`:(eType==='cash'||eType==='pay')?`Amount <b>${inr(o.total)}</b>${eType==='pay'?' (reduces the balance)':''}`:
  `Amount <b>${inr(o.amount)}</b> · Disc <b>${inr(o.discAmt)}</b> · GST <b>${inr(o.gstAmt)}</b> · Total <b>${inr(o.total)}</b>${eType==='return'?' (reduces the balance)':''}`}
 function renderBills(){$('#eFileList').innerHTML=eBills.map((f,i)=>`<span class="bill" data-open="${esc(f.fid||'')}">📄 ${esc(f.name)} <button type="button" class="link" data-rm="${i}" aria-label="Remove ${esc(f.name)}">✕</button></span>`).join('')}
 function openEntry(bid,row){
@@ -507,12 +520,12 @@ function openEntry(bid,row){
  $('#eBook').innerHTML=act.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');
  $('#eBookL').hidden=!!row||curB!=='*'||act.length<2;
  for(const id of ['eCat','eMake','eDesc','eRate','eAmt','eMode','ePoNo','eComp','ePoAmt','eInd','eRem'])$('#'+id).value='';
- $('#eQty').value=1;$('#eDisc').value=5;$('#eGst').value='18';$('#ePoDed').value=20;$('#eFiles').value='';$('#eMsg').textContent='';
+ $('#eQty').value=1;$('#eDisc').value=5;$('#eGst').value='18';$('#eTds').value=2;$('#eGstD').value=18;$('#eFiles').value='';$('#eMsg').textContent='';
  $('#eDate').value=row?.date||today();
  if(row){const set=(id,v)=>{$('#'+id).value=v??''};
   set('eCat',row.cat);set('eMake',row.make);set('eDesc',row.desc);set('eQty',row.qty);set('eRate',row.rate);set('eDisc',row.disc);
   if(row.gst!=null){const g=$('#eGst');if(![...g.options].some(o=>o.value==String(row.gst)))g.insertAdjacentHTML('beforeend',`<option>${esc(row.gst)}</option>`);g.value=String(row.gst)}
-  set('eAmt',row.amount??((row.type==='cash'||row.type==='pay')?row.total:''));set('eMode',row.mode);set('ePoNo',row.poNo);set('eComp',row.comp);set('ePoAmt',row.poAmt);set('ePoDed',row.poDed);set('eInd',row.ind);set('eRem',row.rem);
+  set('eAmt',row.amount??((row.type==='cash'||row.type==='pay')?row.total:''));set('eMode',row.mode);set('ePoNo',row.poNo);set('eComp',row.comp);set('ePoAmt',row.poAmt);if(row.type==='po'){const s=poSplit(row);set('eTds',s.tdsPct??0);set('eGstD',s.gstPct??0)}set('eInd',row.ind);set('eRem',row.rem);
   if((row.type==='material'||row.type==='return')&&(row.qty==null||row.rate==null)){set('eQty',1);set('eRate',row.taxable??row.total);if(row.gst==null){$('#eGst').value='0';set('eDisc',0)}}
  }
  setEType(row?row.type:SEG[tab][0][0]);renderBills();$('#eSave').disabled=false;
@@ -562,8 +575,8 @@ $('#rawClose').onclick=()=>$('#rawDlg').close();
 
 /* ---------- csv ---------- */
 const cq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-function rowsCsv(list,extra){const h=[...extra.map(x=>x[0]),'Date','Type','Cat No','Make','Description','Qty','Rate','Amount','Dis %','Dis Amt','Taxable','GST %','GST Amt','Mode','PO No','Company','Indentor','PO Amt with GST','Deduct %','Deduct Amt','Total (signed)','Bills','Remarks'];
- return [h.join(','),...list.map(e=>[...extra.map(x=>x[1](e)),fmtD(e.date),TL[e.type],e.cat,e.make,e.desc,e.qty,e.rate,e.amount,e.disc,e.discAmt,e.taxable,e.gst,e.gstAmt,e.mode,e.poNo,e.comp,e.ind,e.poAmt,e.poDed,e.ded,(sign(e)*num(e.total)).toFixed(2),(e.bills||[]).map(f=>f.name).join('; '),e.rem].map(cq).join(','))].join('\n')}
+function rowsCsv(list,extra){const h=[...extra.map(x=>x[0]),'Date','Type','Cat No','Make','Description','Qty','Rate','Amount','Dis %','Dis Amt','Taxable','GST %','GST Amt','Mode','PO No','Company','Indentor','PO Amt with GST','TDS %','TDS Amt','GST %','GST Deducted','Total deduct %','Total deduct Amt','Total (signed)','Bills','Remarks'];
+ return [h.join(','),...list.map(e=>[...extra.map(x=>x[1](e)),fmtD(e.date),TL[e.type],e.cat,e.make,e.desc,e.qty,e.rate,e.amount,e.disc,e.discAmt,e.taxable,e.gst,e.gstAmt,e.mode,e.poNo,e.comp,e.ind,e.poAmt,...(e.type==='po'?(s=>[s.tdsPct,s.tds.toFixed(2),s.gstPct,s.gst.toFixed(2)])(poSplit(e)):['','','','']),e.poDed,e.ded,(sign(e)*num(e.total)).toFixed(2),(e.bills||[]).map(f=>f.name).join('; '),e.rem].map(cq).join(','))].join('\n')}
 function save(name,text){const url=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 const safe=s=>String(s||'').replace(/[^A-Za-z0-9 ._-]+/g,' ').trim().replace(/\s+/g,'_');
 
